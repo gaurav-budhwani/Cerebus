@@ -30,6 +30,7 @@ interface CostSummary {
 }
 
 export default function Dashboard() {
+  const [activeTab, setActiveTab] = useState("Live Dashboard");
   const [metrics, setMetrics] = useState<RpsMetric[]>([]);
   const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
   const [costSummary, setCostSummary] = useState<CostSummary>({ total_usd: 0, total_requests: 0 });
@@ -125,26 +126,125 @@ export default function Dashboard() {
     return () => clearInterval(interval);
   }, []);
 
-  return (
-    <div className="flex min-h-screen bg-zinc-950 text-zinc-50 font-sans grid-bg">
-      {/* Sidebar Navigation */}
-      <Sidebar />
+  const renderContent = () => {
+    switch (activeTab) {
+      case "Live Dashboard":
+        return (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              <StatCard
+                title="Gateway Throughput"
+                value={`${(metrics[metrics.length - 1]?.routed || 0) + (metrics[metrics.length - 1]?.blocked || 0)} req`}
+                subtext="Total requests routed in the last second"
+                trend={isConnected ? "Live data" : "Simulated"}
+                trendType={isConnected ? "positive" : "neutral"}
+                icon={Activity}
+                accentColor="indigo"
+              />
+              <StatCard
+                title="Total Routed Vol"
+                value={costSummary.total_requests}
+                subtext="Requests successfully proxied in 24 hours"
+                trend="+12.4% total"
+                trendType="positive"
+                icon={Database}
+                accentColor="emerald"
+              />
+              <StatCard
+                title="Total Spend (USD)"
+                value={`$${costSummary.total_usd.toFixed(4)}`}
+                subtext="Estimated API transaction dollar costs"
+                trend="OpenAI Pricing"
+                trendType="neutral"
+                icon={BarChart3}
+                accentColor="amber"
+              />
+              <StatCard
+                title="Blocked Traffic"
+                value={metrics.reduce((acc, curr) => acc + curr.blocked, 0)}
+                subtext="Requests blocked by Rate limits or Breakers"
+                trend={metrics.some(m => m.blocked > 0) ? "Active blocks" : "Healthy"}
+                trendType={metrics.some(m => m.blocked > 0) ? "negative" : "positive"}
+                icon={ShieldAlert}
+                accentColor="rose"
+              />
+            </div>
 
-      {/* Main Panel Area */}
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 mb-8">
+              <div className="xl:col-span-2">
+                <TrafficChart data={metrics} />
+              </div>
+              <div>
+                <ServiceStatus state={circuitState} />
+                
+                <div className="bg-white/80 backdrop-blur-md border border-zinc-200/80 rounded-2xl p-6 shadow-xl mt-6">
+                  <h3 className="font-bold text-zinc-900 text-sm mb-4">Connection Services</h3>
+                  <div className="space-y-3.5">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-zinc-500 font-medium">PostgreSQL Persistence</span>
+                      <span className={`px-2 py-0.5 rounded-md font-semibold border ${
+                        dbStatus.includes("operational") || dbStatus === "connected"
+                          ? "bg-emerald-50 text-emerald-600 border-emerald-200"
+                          : "bg-rose-50 text-rose-600 border-rose-200"
+                      }`}>{dbStatus}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-zinc-500 font-medium">Redis Distributed Cache</span>
+                      <span className={`px-2 py-0.5 rounded-md font-semibold border ${
+                        redisStatus.includes("operational") || redisStatus === "connected"
+                          ? "bg-emerald-50 text-emerald-600 border-emerald-200"
+                          : "bg-rose-50 text-rose-600 border-rose-200"
+                      }`}>{redisStatus}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        );
+      case "Circuit Breakers":
+        return (
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 mb-8">
+            <ServiceStatus state={circuitState} />
+          </div>
+        );
+      case "Rate Limiter":
+        return (
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 mb-8">
+            <ApiKeysManager />
+          </div>
+        );
+      case "Cost Ledger":
+        return (
+          <div className="w-full">
+            <CostChart entries={ledgerEntries} />
+          </div>
+        );
+      default:
+        return (
+          <div className="flex items-center justify-center h-64 border border-zinc-200 rounded-2xl bg-white border-dashed">
+            <p className="text-zinc-500 font-medium">Coming Soon</p>
+          </div>
+        );
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen bg-slate-50 text-zinc-900 font-sans grid-bg">
+      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+
       <main className="flex-1 pl-64 min-h-screen p-8">
-        {/* Header Section */}
-        <header className="flex justify-between items-center mb-8 border-b border-zinc-900 pb-6">
+        <header className="flex justify-between items-center mb-8 border-b border-zinc-200 pb-6">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-zinc-100">Gateway Telemetry</h2>
+            <h2 className="text-2xl font-bold tracking-tight text-zinc-900">{activeTab}</h2>
             <p className="text-xs text-zinc-500 mt-1">Real-time status monitor and financial burn analysis</p>
           </div>
 
           <div className="flex items-center gap-4">
-            {/* Live Connection Banner */}
             <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-medium ${
               isConnected 
-                ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400" 
-                : "bg-amber-500/10 border-amber-500/20 text-amber-400"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-600" 
+                : "bg-amber-50 border-amber-200 text-amber-600"
             }`}>
               <Globe className={`h-4.5 w-4.5 ${isConnected ? "animate-pulse" : ""}`} />
               {isConnected ? "Live: cerberus-dash connected" : "Simulation: Fallback Active"}
@@ -152,95 +252,14 @@ export default function Dashboard() {
 
             <button 
               onClick={fetchDashboardData}
-              className="p-2.5 rounded-xl border border-zinc-800 bg-zinc-900/50 hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-200 group"
+              className="p-2.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 transition-colors text-zinc-600 hover:text-zinc-900 group"
             >
               <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : "group-hover:rotate-45 transition-transform"}`} />
             </button>
           </div>
         </header>
 
-        {/* Statistical Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard
-            title="Gateway Throughput"
-            value={`${(metrics[metrics.length - 1]?.routed || 0) + (metrics[metrics.length - 1]?.blocked || 0)} req`}
-            subtext="Total requests routed in the last second"
-            trend={isConnected ? "Live data" : "Simulated"}
-            trendType={isConnected ? "positive" : "neutral"}
-            icon={Activity}
-            accentColor="indigo"
-          />
-          <StatCard
-            title="Total Routed Vol"
-            value={costSummary.total_requests}
-            subtext="Requests successfully proxied in 24 hours"
-            trend="+12.4% total"
-            trendType="positive"
-            icon={Database}
-            accentColor="emerald"
-          />
-          <StatCard
-            title="Total Spend (USD)"
-            value={`$${costSummary.total_usd.toFixed(4)}`}
-            subtext="Estimated API transaction dollar costs"
-            trend="OpenAI Pricing"
-            trendType="neutral"
-            icon={BarChart3}
-            accentColor="amber"
-          />
-          <StatCard
-            title="Blocked Traffic"
-            value={metrics.reduce((acc, curr) => acc + curr.blocked, 0)}
-            subtext="Requests blocked by Rate limits or Breakers"
-            trend={metrics.some(m => m.blocked > 0) ? "Active blocks" : "Healthy"}
-            trendType={metrics.some(m => m.blocked > 0) ? "negative" : "positive"}
-            icon={ShieldAlert}
-            accentColor="rose"
-          />
-        </div>
-
-        {/* Real-time graphs and telemetry monitors */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 mb-8">
-          <div className="xl:col-span-2">
-            <TrafficChart data={metrics} />
-          </div>
-          <div>
-            <ServiceStatus state={circuitState} />
-            
-            {/* Database Dependency Status card */}
-            <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-6 shadow-xl mt-6">
-              <h3 className="font-bold text-zinc-100 text-sm mb-4">Connection Services</h3>
-              <div className="space-y-3.5">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-zinc-500 font-medium">PostgreSQL Persistence</span>
-                  <span className={`px-2 py-0.5 rounded-md font-semibold border ${
-                    dbStatus.includes("operational") || dbStatus === "connected"
-                      ? "bg-emerald-500/10 border-emerald-500/10 text-emerald-400"
-                      : "bg-rose-500/10 border-rose-500/10 text-rose-400"
-                  }`}>{dbStatus}</span>
-                </div>
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-zinc-500 font-medium">Redis Distributed Cache</span>
-                  <span className={`px-2 py-0.5 rounded-md font-semibold border ${
-                    redisStatus.includes("operational") || redisStatus === "connected"
-                      ? "bg-emerald-500/10 border-emerald-500/10 text-emerald-400"
-                      : "bg-rose-500/10 border-rose-500/10 text-rose-400"
-                  }`}>{redisStatus}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* API Credentials Manager */}
-            <div className="mt-6">
-              <ApiKeysManager />
-            </div>
-          </div>
-        </div>
-
-        {/* Cost ledgers */}
-        <div className="w-full">
-          <CostChart entries={ledgerEntries} />
-        </div>
+        {renderContent()}
       </main>
     </div>
   );

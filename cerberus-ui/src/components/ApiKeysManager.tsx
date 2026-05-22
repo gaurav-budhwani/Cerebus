@@ -35,10 +35,10 @@ export default function ApiKeysManager() {
   };
 
   return (
-    <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-6 shadow-xl relative overflow-hidden group">
+    <div className="bg-white/80 backdrop-blur-md border border-zinc-200 rounded-2xl p-6 shadow-sm relative overflow-hidden group">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h3 className="font-bold text-zinc-100 text-base">API Key Credentials</h3>
+          <h3 className="font-bold text-zinc-900 text-base">API Key Credentials</h3>
           <p className="text-zinc-500 text-xs mt-1">Manage rate-limiting scopes and key credentials</p>
         </div>
         
@@ -47,7 +47,7 @@ export default function ApiKeysManager() {
           <select 
             value={newKeyTier} 
             onChange={(e) => setNewKeyTier(e.target.value as any)}
-            className="text-xs bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-zinc-300 font-medium focus:outline-none focus:border-indigo-500"
+            className="text-xs bg-white border border-zinc-200 rounded-lg px-2.5 py-1.5 text-zinc-700 font-medium focus:outline-none focus:border-indigo-500"
           >
             <option value="Free">Free Tier</option>
             <option value="Pro">Pro Tier</option>
@@ -65,31 +65,31 @@ export default function ApiKeysManager() {
 
       <div className="space-y-3 max-h-56 overflow-y-auto pr-1">
         {keys.map((k) => (
-          <div key={k.key} className="flex items-center justify-between p-3.5 rounded-xl border border-zinc-900/80 bg-zinc-950/20 hover:border-zinc-800/50 transition-colors">
+          <div key={k.key} className="flex items-center justify-between p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 hover:border-zinc-300 transition-colors">
             <div className="flex items-center gap-3.5">
               <div className={`p-2 rounded-lg border ${
-                k.tier === "Free" ? "bg-zinc-800/20 border-zinc-700/30 text-zinc-400" :
-                k.tier === "Pro" ? "bg-emerald-800/10 border-emerald-700/20 text-emerald-400" :
-                "bg-indigo-800/10 border-indigo-700/20 text-indigo-400"
+                k.tier === "Free" ? "bg-zinc-100 border-zinc-200 text-zinc-600" :
+                k.tier === "Pro" ? "bg-emerald-50 border-emerald-200 text-emerald-600" :
+                "bg-indigo-50 border-indigo-200 text-indigo-600"
               }`}>
                 <Key className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-xs font-mono text-zinc-300 font-semibold">{k.key}</p>
+                <p className="text-xs font-mono text-zinc-800 font-semibold">{k.key}</p>
                 <p className="text-[10px] text-zinc-500 font-medium">{k.tier} tier &bull; {k.limit} req/min limit</p>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-500/5 border border-emerald-500/10 px-2 py-0.5 rounded-md">
+              <span className="flex items-center gap-1 text-[10px] text-emerald-600 font-bold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
                 <ShieldCheck className="h-3 w-3" />
                 Active
               </span>
               <button 
                 onClick={() => handleCopy(k.key)}
-                className="p-1.5 rounded-lg border border-zinc-800 hover:bg-zinc-800 text-zinc-500 hover:text-zinc-300 transition-colors"
+                className="p-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors"
               >
-                {copiedKey === k.key ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedKey === k.key ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
             </div>
           </div>

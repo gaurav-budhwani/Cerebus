@@ -15,20 +15,20 @@ interface TrafficChartProps {
 
 export default function TrafficChart({ data }: TrafficChartProps) {
   return (
-    <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-6 shadow-xl relative group">
+    <div className="bg-white/80 backdrop-blur-md border border-zinc-200 rounded-2xl p-6 shadow-sm relative group">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h3 className="font-bold text-zinc-100 text-base">Live Gateway Traffic</h3>
+          <h3 className="font-bold text-zinc-900 text-base">Live Gateway Traffic</h3>
           <p className="text-zinc-500 text-xs mt-1">Real-time RPS counts for routed and blocked requests</p>
         </div>
         <div className="flex gap-4 text-xs font-semibold">
           <div className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-indigo-500"></span>
-            <span className="text-zinc-400">Routed Requests</span>
+            <span className="text-zinc-600">Routed Requests</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-rose-500"></span>
-            <span className="text-zinc-400">Blocked / Refused</span>
+            <span className="text-zinc-600">Blocked / Refused</span>
           </div>
         </div>
       </div>
@@ -49,10 +49,10 @@ export default function TrafficChart({ data }: TrafficChartProps) {
                 <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" vertical={false} />
             <XAxis
               dataKey="time"
-              stroke="#52525b"
+              stroke="#71717a"
               fontSize={10}
               tickLine={false}
               axisLine={false}
@@ -60,7 +60,7 @@ export default function TrafficChart({ data }: TrafficChartProps) {
               tickFormatter={(t) => t.split(":").slice(1).join(":")} // Show mm:ss for compactness
             />
             <YAxis
-              stroke="#52525b"
+              stroke="#71717a"
               fontSize={10}
               tickLine={false}
               axisLine={false}
@@ -68,11 +68,12 @@ export default function TrafficChart({ data }: TrafficChartProps) {
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: "#18181b",
-                borderColor: "#3f3f46",
+                backgroundColor: "#ffffff",
+                borderColor: "#e4e4e7",
                 borderRadius: "12px",
-                color: "#f4f4f5",
+                color: "#18181b",
                 fontSize: "12px",
+                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)"
               }}
             />
             <Area
