@@ -70,24 +70,37 @@ export default function Dashboard() {
     setIsConnected(false);
   };
 
+  const fetchWithTimeout = async (url: string, timeoutMs = 1500) => {
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      clearTimeout(id);
+      return response;
+    } catch (error) {
+      clearTimeout(id);
+      throw error;
+    }
+  };
+
   const fetchDashboardData = async () => {
     setIsRefreshing(true);
     try {
       // 1. Fetch live metrics
-      const metricsRes = await fetch("http://localhost:8081/api/metrics");
+      const metricsRes = await fetchWithTimeout("http://localhost:8081/api/metrics");
       if (!metricsRes.ok) throw new Error("Metrics offline");
       const metricsData = await metricsRes.json();
-
+ 
       // 2. Fetch cost ledger
-      const costRes = await fetch("http://localhost:8081/api/cost-ledger");
+      const costRes = await fetchWithTimeout("http://localhost:8081/api/cost-ledger");
       if (!costRes.ok) throw new Error("Cost ledger offline");
       const costData = await costRes.json();
-
+ 
       // 3. Fetch general health
-      const healthRes = await fetch("http://localhost:8081/api/health");
+      const healthRes = await fetchWithTimeout("http://localhost:8081/api/health");
       if (!healthRes.ok) throw new Error("Health check offline");
       const healthData = await healthRes.json();
-
+ 
       setMetrics(metricsData);
       setLedgerEntries(costData.entries);
       setCostSummary(costData.summary);
@@ -96,7 +109,7 @@ export default function Dashboard() {
       setRedisStatus(healthData.redis);
       setIsConnected(true);
     } catch (err) {
-      console.warn("Backend API is currently offline. Showing high-fidelity simulated telemetry metrics.", err);
+      console.warn("Backend API is currently offline or timed out. Showing high-fidelity simulated telemetry metrics.", err);
       if (metrics.length === 0) {
         generateMockData();
       }
