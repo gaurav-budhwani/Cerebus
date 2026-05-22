@@ -56,7 +56,7 @@ export default function StatCard({
   }[trendType];
 
   return (
-    <div className="relative overflow-hidden bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-6 shadow-xl hover:shadow-2xl transition-all duration-300 group hover:-translate-y-0.5">
+    <div className="relative overflow-hidden bg-zinc-900/40 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-6 shadow-xl hover:shadow-2xl transition-all duration-300 group hover:-translate-y-1 hover:scale-[1.02] active:scale-[0.98]">
       {/* Visual Accent Glow on Hover */}
       <div className={`absolute top-0 right-0 h-24 w-24 rounded-full filter blur-3xl opacity-10 transition-opacity duration-300 group-hover:opacity-20 ${
         accentColor === "indigo" ? "bg-indigo-500" :
