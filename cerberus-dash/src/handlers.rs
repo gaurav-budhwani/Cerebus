@@ -161,7 +161,7 @@ pub async fn get_metrics(State(pools): State<DbPools>) -> impl IntoResponse {
             .unwrap_or(0);
 
         // Format timestamp as human-readable time e.g. "10:05:23"
-        let time_str = chrono::NaiveDateTime::from_timestamp_opt(ts as i64, 0)
+        let time_str = chrono::DateTime::from_timestamp(ts as i64, 0)
             .map(|dt| dt.format("%H:%M:%S").to_string())
             .unwrap_or_else(|| "00:00:00".to_string());
 
