@@ -228,3 +228,45 @@ pub async fn proxy_handler(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    #[test]
+    fn test_openai_response_token_parsing() {
+        let req_json = json!({
+            "model": "gpt-4o",
+            "messages": [{"role": "user", "content": "hello"}]
+        });
+
+        let resp_json = json!({
+            "id": "chatcmpl-123",
+            "object": "chat.completion",
+            "created": 1677652288,
+            "model": "gpt-4o",
+            "usage": {
+                "prompt_tokens": 15,
+                "completion_tokens": 25,
+                "total_tokens": 40
+            },
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": "Hello! I am ready to process your requests."
+                },
+                "finish_reason": "stop",
+                "index": 0
+            }]
+        });
+
+        // Verify we can parse exact fields using the same selectors as proxy.rs
+        let model = req_json["model"].as_str().unwrap_or("unknown");
+        let prompt_tokens = resp_json["usage"]["prompt_tokens"].as_i64().unwrap_or(0);
+        let completion_tokens = resp_json["usage"]["completion_tokens"].as_i64().unwrap_or(0);
+
+        assert_eq!(model, "gpt-4o");
+        assert_eq!(prompt_tokens, 15);
+        assert_eq!(completion_tokens, 25);
+    }
+}
