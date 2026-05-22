@@ -9,6 +9,7 @@ use std::sync::Arc;
 /// Middleware extension containing authenticated client metadata.
 /// Cloning this metadata is cheap as it only contains small strings.
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub struct ClientMeta {
     pub api_key: String,
 }
