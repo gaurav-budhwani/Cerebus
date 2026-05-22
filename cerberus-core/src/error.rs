@@ -99,3 +99,36 @@ impl IntoResponse for AppError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::StatusCode;
+
+    #[tokio::test]
+    async fn test_error_into_response_mappings() {
+        // Test Unauthorized
+        let err = AppError::Unauthorized("Invalid API key provided".to_string());
+        let res = err.into_response();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+
+        // Test CircuitBreakerOpen
+        let err = AppError::CircuitBreakerOpen;
+        let res = err.into_response();
+        assert_eq!(res.status(), StatusCode::SERVICE_UNAVAILABLE);
+
+        // Test Internal Error
+        let err = AppError::Internal("critical gateway failure".to_string());
+        let res = err.into_response();
+        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+
+        // Test RateLimitExceeded
+        let err = AppError::RateLimitExceeded { reset_seconds: 15 };
+        let res = err.into_response();
+        assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            res.headers().get("X-RateLimit-Reset").unwrap().to_str().unwrap(),
+            "15"
+        );
+    }
+}
