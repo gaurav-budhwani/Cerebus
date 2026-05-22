@@ -20,4 +20,6 @@ tower-http = { version = "0.5.2", features = ["cors", "trace"] }
 bb8 = "0.8.3"
 bb8-redis = "0.14.0"
 thiserror = "1.0.58"
+tower = { version = "0.5", features = ["util"] }
+
 

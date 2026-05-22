@@ -64,3 +64,62 @@ pub async fn auth_middleware(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::Config;
+    use crate::db::DbPools;
+    use axum::{
+        body::Body,
+        http::{Request, StatusCode},
+        routing::get,
+        Router,
+    };
+    use tower::ServiceExt;
+    use std::sync::Arc;
+
+    #[tokio::test]
+    async fn test_auth_middleware_missing_and_malformed() {
+        let config = Config::load();
+        
+        // Since we have local Postgres and Redis running on their default ports,
+        // we can initialize DbPools. If they aren't fully configured or fail,
+        // we skip the test gracefully or assert.
+        if let Ok(pools) = DbPools::init(&config).await {
+            let rate_limiter = Arc::new(RateLimiter::new(pools));
+
+            let app = Router::new()
+                .route("/", get(|| async { "ok" }))
+                .route_layer(axum::middleware::from_fn_with_state(rate_limiter, auth_middleware));
+
+            // Case 1: Missing header
+            let req = Request::builder()
+                .uri("/")
+                .body(Body::empty())
+                .unwrap();
+            let res = app.clone().oneshot(req).await.unwrap();
+            assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+
+            // Case 2: Wrong scheme
+            let req = Request::builder()
+                .uri("/")
+                .header("Authorization", "Basic credentials123")
+                .body(Body::empty())
+                .unwrap();
+            let res = app.clone().oneshot(req).await.unwrap();
+            assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+
+            // Case 3: Empty token
+            let req = Request::builder()
+                .uri("/")
+                .header("Authorization", "Bearer ")
+                .body(Body::empty())
+                .unwrap();
+            let res = app.clone().oneshot(req).await.unwrap();
+            assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+        } else {
+            println!("Skipping auth integration tests because database is offline or not provisioned.");
+        }
+    }
+}
