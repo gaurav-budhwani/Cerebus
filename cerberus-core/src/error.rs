@@ -9,7 +9,7 @@ pub enum AppError {
     #[error("API key validation failed: {0}")]
     Unauthorized(String),
 
-    #[error("Rate limit exceeded: please retry after {0} seconds")]
+    #[error("Rate limit exceeded: please retry after {reset_seconds} seconds")]
     RateLimitExceeded { reset_seconds: u64 },
 
     #[error("Downstream service is currently unavailable: circuit breaker is open")]
@@ -17,6 +17,9 @@ pub enum AppError {
 
     #[error("Database persistence failure: {0}")]
     DatabaseError(#[from] sqlx::Error),
+
+    #[error("Database migration failure: {0}")]
+    MigrationError(#[from] sqlx::migrate::MigrateError),
 
     #[error("Distributed cache failure: {0}")]
     RedisError(#[from] redis::RedisError),
@@ -52,6 +55,11 @@ impl IntoResponse for AppError {
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "DATABASE_ERROR",
                 format!("Persistent database failure: {}", err),
+            ),
+            AppError::MigrationError(err) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "DATABASE_MIGRATION_ERROR",
+                format!("Database migration failure: {}", err),
             ),
             AppError::RedisError(err) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
