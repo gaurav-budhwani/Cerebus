@@ -166,3 +166,68 @@ impl RateLimiter {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::Config;
+    use crate::db::DbPools;
+
+    #[tokio::test]
+    async fn test_rate_limiting_lua_script() {
+        let config = Config::load();
+        if let Ok(pools) = DbPools::init(&config).await {
+            let limiter = RateLimiter::new(pools);
+            let test_key = "test_rate_limit_lua_key_999";
+            
+            // Acquire Redis connection
+            let mut conn = limiter.redis.get().await.expect("Failed to get redis connection");
+            
+            // Clear any existing key
+            let _: Result<(), _> = redis::cmd("DEL").arg(test_key).query_async(&mut *conn).await;
+
+            let now = 1000000; // arbitrary fixed starting timestamp
+            let window = 60;   // 60 seconds sliding window
+            let limit = 2;     // max 2 requests
+
+            // Request 1: should be allowed
+            let res: Vec<u64> = limiter.lua_script
+                .key(test_key)
+                .arg(now)
+                .arg(window)
+                .arg(limit)
+                .invoke_async(&mut *conn)
+                .await
+                .expect("Failed to invoke Lua script");
+            assert_eq!(res[0], 1, "First request must be allowed");
+
+            // Request 2: should be allowed
+            let res: Vec<u64> = limiter.lua_script
+                .key(test_key)
+                .arg(now + 1)
+                .arg(window)
+                .arg(limit)
+                .invoke_async(&mut *conn)
+                .await
+                .expect("Failed to invoke Lua script");
+            assert_eq!(res[0], 1, "Second request must be allowed");
+
+            // Request 3: should be BLOCKED (since limit is 2)
+            let res: Vec<u64> = limiter.lua_script
+                .key(test_key)
+                .arg(now + 2)
+                .arg(window)
+                .arg(limit)
+                .invoke_async(&mut *conn)
+                .await
+                .expect("Failed to invoke Lua script");
+            assert_eq!(res[0], 0, "Third request must be blocked");
+            assert!(res[1] > 0, "Reset time must be greater than 0");
+
+            // Clean up test key
+            let _: Result<(), _> = redis::cmd("DEL").arg(test_key).query_async(&mut *conn).await;
+        } else {
+            println!("Skipping rate limit Lua script integration tests because Redis is offline.");
+        }
+    }
+}
