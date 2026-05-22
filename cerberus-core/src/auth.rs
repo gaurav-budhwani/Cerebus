@@ -57,6 +57,9 @@ pub async fn auth_middleware(
             // Continue down the middleware chain
             next.run(request).await
         }
-        Err(err) => err.into_response(),
+        Err(err) => {
+            rate_limiter.record_blocked().await;
+            err.into_response()
+        }
     }
 }
