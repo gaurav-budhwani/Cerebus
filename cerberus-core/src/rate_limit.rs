@@ -125,18 +125,19 @@ impl RateLimiter {
         }
 
         // Cache miss: Query persistent PostgreSQL
-        let db_row = sqlx::query!(
-            "SELECT tier, rate_limit_per_min FROM api_keys WHERE api_key = $1",
-            api_key
+        let db_row = sqlx::query(
+            "SELECT tier, rate_limit_per_min FROM api_keys WHERE api_key = $1"
         )
+        .bind(api_key)
         .fetch_optional(&self.pg)
         .await?;
 
         match db_row {
             Some(row) => {
+                use sqlx::Row;
                 let config = ApiKeyConfig {
-                    tier: row.tier,
-                    rate_limit_per_min: row.rate_limit_per_min,
+                    tier: row.get("tier"),
+                    rate_limit_per_min: row.get("rate_limit_per_min"),
                 };
 
                 // Cache the config in Redis with a 1-hour expiration
