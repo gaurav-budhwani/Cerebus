@@ -5,6 +5,8 @@ use axum::body::{Body, Bytes};
 use axum::extract::State;
 use axum::http::{HeaderMap, Method, Uri};
 use axum::response::Response;
+use bb8::Pool;
+use bb8_redis::RedisConnectionManager;
 use reqwest::Client;
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,12 +20,18 @@ pub struct ProxyClient {
     pub circuit_breaker: Arc<CircuitBreaker>,
     /// Address of downstream targets (e.g. https://api.openai.com)
     pub downstream_url: String,
+    /// Redis connection pool for live request telemetry metrics logging
+    pub redis: Pool<RedisConnectionManager>,
 }
 
 impl ProxyClient {
     /// Initializer creating an optimized Client Pool.
     /// Reuses sockets to minimize TCP handshakes and reduce request latency under load.
-    pub fn new(config: &Config, circuit_breaker: Arc<CircuitBreaker>) -> Result<Self, AppError> {
+    pub fn new(
+        config: &Config,
+        circuit_breaker: Arc<CircuitBreaker>,
+        redis: Pool<RedisConnectionManager>,
+    ) -> Result<Self, AppError> {
         let client = Client::builder()
             .pool_max_idle_per_host(50) // Cap pooled idle connections to prevent SSD exhaustion
             .pool_idle_timeout(Duration::from_secs(90)) // Keep connections alive for high RPS
@@ -37,7 +45,50 @@ impl ProxyClient {
             client,
             circuit_breaker,
             downstream_url: config.downstream_url.clone(),
+            redis,
         })
+    }
+
+    /// Increments live routed traffic telemetry counter in Redis.
+    pub async fn record_routed(&self) {
+        if let Ok(mut conn) = self.redis.get().await {
+            let now_sec = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs();
+            let key = format!("traffic:routed:{}", now_sec);
+            let _: Result<(), _> = redis::cmd("INCR").arg(&key).query_async(&mut *conn).await;
+            let _: Result<(), _> = redis::cmd("EXPIRE").arg(&key).arg(120).query_async(&mut *conn).await;
+        }
+    }
+
+    /// Increments live blocked traffic telemetry counter in Redis.
+    pub async fn record_blocked(&self) {
+        if let Ok(mut conn) = self.redis.get().await {
+            let now_sec = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs();
+            let key = format!("traffic:blocked:{}", now_sec);
+            let _: Result<(), _> = redis::cmd("INCR").arg(&key).query_async(&mut *conn).await;
+            let _: Result<(), _> = redis::cmd("EXPIRE").arg(&key).arg(120).query_async(&mut *conn).await;
+        }
+    }
+
+    /// Propagates the Circuit Breaker's internal state directly to Redis.
+    pub async fn sync_circuit_state(&self, state: crate::circuit_breaker::CircuitState) {
+        if let Ok(mut conn) = self.redis.get().await {
+            let state_str = match state {
+                crate::circuit_breaker::CircuitState::Closed => "CLOSED",
+                crate::circuit_breaker::CircuitState::Open => "OPEN",
+                crate::circuit_breaker::CircuitState::HalfOpen => "HALF-OPEN",
+            };
+            let _: Result<(), _> = redis::cmd("SET")
+                .arg("cerberus:circuit_state")
+                .arg(state_str)
+                .query_async(&mut *conn)
+                .await;
+        }
     }
 }
 
