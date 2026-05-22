@@ -22,3 +22,5 @@ imp_plan.md
 *.log
 ssd
 ssd/
+postgres_data/
+
