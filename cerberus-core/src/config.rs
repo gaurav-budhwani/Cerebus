@@ -44,3 +44,47 @@ impl Config {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_config_loading_and_overrides() {
+        // Backup existing env vars to restore later
+        let old_addr = env::var("SERVER_ADDR").ok();
+        let old_db = env::var("DATABASE_URL").ok();
+        let old_redis = env::var("REDIS_URL").ok();
+        let old_downstream = env::var("DOWNSTREAM_URL").ok();
+
+        // 1. Test Defaults
+        std::env::remove_var("SERVER_ADDR");
+        std::env::remove_var("DATABASE_URL");
+        std::env::remove_var("REDIS_URL");
+        std::env::remove_var("DOWNSTREAM_URL");
+
+        let config = Config::load();
+        assert_eq!(config.server_addr.to_string(), "127.0.0.1:8080");
+        assert_eq!(config.database_url, "postgresql://postgres@127.0.0.1:5432/cerberus");
+        assert_eq!(config.redis_url, "redis://127.0.0.1:6379");
+        assert_eq!(config.downstream_url, "https://api.openai.com");
+
+        // 2. Test Overrides
+        std::env::set_var("SERVER_ADDR", "127.0.0.1:9090");
+        std::env::set_var("DATABASE_URL", "postgresql://test_user@localhost:5432/test_db");
+        std::env::set_var("REDIS_URL", "redis://127.0.0.1:9999");
+        std::env::set_var("DOWNSTREAM_URL", "https://api.anthropic.com");
+
+        let config = Config::load();
+        assert_eq!(config.server_addr.to_string(), "127.0.0.1:9090");
+        assert_eq!(config.database_url, "postgresql://test_user@localhost:5432/test_db");
+        assert_eq!(config.redis_url, "redis://127.0.0.1:9999");
+        assert_eq!(config.downstream_url, "https://api.anthropic.com");
+
+        // Restore original env vars
+        if let Some(val) = old_addr { std::env::set_var("SERVER_ADDR", val); } else { std::env::remove_var("SERVER_ADDR"); }
+        if let Some(val) = old_db { std::env::set_var("DATABASE_URL", val); } else { std::env::remove_var("DATABASE_URL"); }
+        if let Some(val) = old_redis { std::env::set_var("REDIS_URL", val); } else { std::env::remove_var("REDIS_URL"); }
+        if let Some(val) = old_downstream { std::env::set_var("DOWNSTREAM_URL", val); } else { std::env::remove_var("DOWNSTREAM_URL"); }
+    }
+}
