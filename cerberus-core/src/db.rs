@@ -56,3 +56,18 @@ impl DbPools {
         Ok(Self { pg, redis })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn test_db_pools_invalid_url() {
+        let mut config = Config::load();
+        // Inject an invalid protocol to guarantee parsing/connection failure
+        config.database_url = "invalid-db-protocol://127.0.0.1:9999/test".to_string();
+        
+        let result = DbPools::init(&config).await;
+        assert!(result.is_err(), "DbPools initialization should fail on invalid database URL");
+    }
+}
