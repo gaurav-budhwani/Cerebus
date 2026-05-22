@@ -124,3 +124,43 @@ async fn flush_buffer(pg: &sqlx::PgPool, buffer: &mut Vec<TransactionEvent>) {
         tracing::error!("Failed to commit database transaction for cost ledger flush: {}", e);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_calculate_cost_gpt4() {
+        let cost = calculate_cost("gpt-4o", 1000, 1000);
+        // Prompt rate: 0.03 / 1000.0 * 1000 = 0.03
+        // Completion rate: 0.06 / 1000.0 * 1000 = 0.06
+        // Total should be 0.09
+        assert!((cost - 0.09).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_calculate_cost_gpt3_5() {
+        let cost = calculate_cost("gpt-3.5-turbo", 1000, 1000);
+        // Prompt rate: 0.0015
+        // Completion rate: 0.002
+        // Total = 0.0035
+        assert!((cost - 0.0035).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_calculate_cost_claude_opus() {
+        let cost = calculate_cost("claude-3-opus", 1000, 1000);
+        // Prompt: 0.015
+        // Completion: 0.075
+        // Total = 0.09
+        assert!((cost - 0.09).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_calculate_cost_fallback() {
+        let cost = calculate_cost("unknown-model", 1000, 1000);
+        // Fallback: 0.002, 0.002
+        // Total = 0.004
+        assert!((cost - 0.004).abs() < 1e-9);
+    }
+}
