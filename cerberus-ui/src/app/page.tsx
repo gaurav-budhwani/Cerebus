@@ -7,6 +7,7 @@ import StatCard from "@/components/StatCard";
 import ServiceStatus from "@/components/ServiceStatus";
 import TrafficChart from "@/components/TrafficChart";
 import CostChart from "@/components/CostChart";
+import ApiKeysManager from "@/components/ApiKeysManager";
 
 // Type definitions matching rust server endpoints
 interface RpsMetric {
@@ -214,6 +215,11 @@ export default function Dashboard() {
                   }`}>{redisStatus}</span>
                 </div>
               </div>
+            </div>
+
+            {/* API Credentials Manager */}
+            <div className="mt-6">
+              <ApiKeysManager />
             </div>
           </div>
         </div>
