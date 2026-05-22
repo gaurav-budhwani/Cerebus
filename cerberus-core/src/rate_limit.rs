@@ -152,4 +152,17 @@ impl RateLimiter {
             None => Err(AppError::Unauthorized("Invalid API Key".to_string())),
         }
     }
+
+    /// Increments live blocked traffic telemetry counter in Redis.
+    pub async fn record_blocked(&self) {
+        if let Ok(mut conn) = self.redis.get().await {
+            let now_sec = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_secs();
+            let key = format!("traffic:blocked:{}", now_sec);
+            let _: Result<(), _> = redis::cmd("INCR").arg(&key).query_async(&mut *conn).await;
+            let _: Result<(), _> = redis::cmd("EXPIRE").arg(&key).arg(120).query_async(&mut *conn).await;
+        }
+    }
 }
