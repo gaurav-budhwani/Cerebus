@@ -1,0 +1,6 @@
+[workspace]
+members = [
+    "cerberus-core",
+    "cerberus-dash"
+]
+resolver = "2"
