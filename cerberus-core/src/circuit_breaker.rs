@@ -127,3 +127,59 @@ impl CircuitBreaker {
         *self.state.read().unwrap()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn test_circuit_breaker_flow() {
+        let cb = CircuitBreaker::new(3, Duration::from_millis(50));
+        assert_eq!(cb.get_state(), CircuitState::Closed);
+
+        // 1. Initial allow should succeed
+        assert!(cb.check_allow().is_ok());
+
+        // 2. Failure accumulation
+        cb.record_failure();
+        assert_eq!(cb.get_state(), CircuitState::Closed);
+        cb.record_failure();
+        assert_eq!(cb.get_state(), CircuitState::Closed);
+        
+        // Third failure trips the breaker
+        cb.record_failure();
+        assert_eq!(cb.get_state(), CircuitState::Open);
+
+        // 3. Request should be rejected in OPEN state
+        assert!(cb.check_allow().is_err());
+
+        // 4. Cooldown wait
+        std::thread::sleep(Duration::from_millis(60));
+
+        // 5. check_allow in OPEN after cooldown transitions to HALF-OPEN
+        assert!(cb.check_allow().is_ok());
+        assert_eq!(cb.get_state(), CircuitState::HalfOpen);
+
+        // 6. Success resets back to CLOSED
+        cb.record_success();
+        assert_eq!(cb.get_state(), CircuitState::Closed);
+    }
+
+    #[test]
+    fn test_half_open_failure_trips_back() {
+        let cb = CircuitBreaker::new(2, Duration::from_millis(50));
+        
+        cb.record_failure();
+        cb.record_failure();
+        assert_eq!(cb.get_state(), CircuitState::Open);
+
+        std::thread::sleep(Duration::from_millis(60));
+        assert!(cb.check_allow().is_ok());
+        assert_eq!(cb.get_state(), CircuitState::HalfOpen);
+
+        // Any failure in HALF-OPEN trips the circuit right back to OPEN
+        cb.record_failure();
+        assert_eq!(cb.get_state(), CircuitState::Open);
+    }
+}
