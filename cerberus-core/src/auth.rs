@@ -1,7 +1,7 @@
 use crate::error::AppError;
 use crate::rate_limit::RateLimiter;
 use axum::extract::State;
-use axum::http::Request;
+use axum::extract::Request;
 use axum::middleware::Next;
 use axum::response::IntoResponse;
 use std::sync::Arc;
@@ -16,10 +16,10 @@ pub struct ClientMeta {
 /// Authentication and rate limiting Axum middleware function.
 /// Parses the Authorization header, validates the API key, runs the Redis rate limit check,
 /// and attaches metadata to request extensions.
-pub async fn auth_middleware<B>(
+pub async fn auth_middleware(
     State(rate_limiter): State<Arc<RateLimiter>>,
-    mut request: Request<B>,
-    next: Next<B>,
+    mut request: Request,
+    next: Next,
 ) -> impl IntoResponse {
     // 1. Extract the Authorization header
     let auth_header = match request.headers().get("Authorization") {
