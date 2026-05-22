@@ -102,7 +102,22 @@ pub async fn proxy_handler(
     body: Bytes,
 ) -> Result<Response, AppError> {
     // 1. Evaluate Circuit Breaker state
-    proxy_client.circuit_breaker.check_allow()?;
+    let prev_state = proxy_client.circuit_breaker.get_state();
+    if let Err(e) = proxy_client.circuit_breaker.check_allow() {
+        proxy_client.record_blocked().await;
+        let new_state = proxy_client.circuit_breaker.get_state();
+        if prev_state != new_state {
+            proxy_client.sync_circuit_state(new_state).await;
+        }
+        return Err(e);
+    }
+    let new_state = proxy_client.circuit_breaker.get_state();
+    if prev_state != new_state {
+        proxy_client.sync_circuit_state(new_state).await;
+    }
+
+    // Record routed traffic metric
+    proxy_client.record_routed().await;
 
     // 2. Format exact target destination
     let path_query = uri.path_and_query().map(|pq| pq.as_str()).unwrap_or("");
@@ -150,10 +165,15 @@ pub async fn proxy_handler(
             );
 
             // Record execution success/failure to update Circuit state
+            let prev_state = proxy_client.circuit_breaker.get_state();
             if status.is_server_error() {
                 proxy_client.circuit_breaker.record_failure();
             } else {
                 proxy_client.circuit_breaker.record_success();
+            }
+            let new_state = proxy_client.circuit_breaker.get_state();
+            if prev_state != new_state {
+                proxy_client.sync_circuit_state(new_state).await;
             }
 
             // Copy response metadata and clean payload
@@ -198,7 +218,12 @@ pub async fn proxy_handler(
         }
         Err(err) => {
             tracing::error!("Downstream request failed: {}", err);
+            let prev_state = proxy_client.circuit_breaker.get_state();
             proxy_client.circuit_breaker.record_failure();
+            let new_state = proxy_client.circuit_breaker.get_state();
+            if prev_state != new_state {
+                proxy_client.sync_circuit_state(new_state).await;
+            }
             Err(AppError::NetworkError(err))
         }
     }
