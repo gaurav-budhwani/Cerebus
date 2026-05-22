@@ -35,6 +35,13 @@ impl DbPools {
 
         tracing::info!("PostgreSQL connection pool initialized successfully.");
 
+        // Run migrations automatically
+        sqlx::migrate!("./migrations")
+            .run(&pg)
+            .await?;
+        tracing::info!("Database migrations applied successfully.");
+
+
         // 2. Initialize Redis Connection Pool via bb8
         let redis_manager = RedisConnectionManager::new(config.redis_url.as_str())?;
         let redis = Pool::builder()
