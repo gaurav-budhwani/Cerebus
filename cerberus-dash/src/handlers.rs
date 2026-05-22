@@ -130,7 +130,7 @@ pub async fn get_metrics(State(pools): State<DbPools>) -> impl IntoResponse {
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": format!("Redis connection error: {}", e) })),
-            );
+            ).into_response();
         }
     };
 
@@ -172,5 +172,5 @@ pub async fn get_metrics(State(pools): State<DbPools>) -> impl IntoResponse {
         });
     }
 
-    (StatusCode::OK, Json(metrics))
+    (StatusCode::OK, Json(metrics)).into_response()
 }
